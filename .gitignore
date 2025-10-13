@@ -19,5 +19,6 @@ dist/
 build/
 
 # 忽略临时文件
+tmp/
 *.tmp
 *.swp
