@@ -1,7 +1,7 @@
 # git-batch
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-![Node Version](https://img.shields.io/badge/node-%3E%3D14.0.0-brightgreen)
+![Node Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)
 
 **git-batch** 是一个高效的 Git 分支管理工具，提供以下核心功能：
 
@@ -20,17 +20,17 @@
 
 ## 功能亮点
 
-- **智能过滤** - 自动忽略保护分支（master/main）
+- **安全选择** - 保护分支（master/main）和当前分支会显示但不可选择
 - **提交追溯** - 显示分支最后提交的哈希、时间、作者和消息
 - **多仓库支持** - 可指定任意本地 Git 仓库路径
-- **安全机制** - 删除前需二次确认选择的分支列表
+- **安全机制** - 默认使用安全删除，删除前需二次确认选择的分支列表
 
 ## 安装
 
 ### 全局安装（推荐）
 
 > [!CAUTION]
-> 目前该脚本功能还不完善，<span style="color:red">**目前还处于不可用状态**</span>。所以还未发布到 `npm`，只能先通过下方的 [本地开发](#本地开发) 中的 `npm link` 方式体验功能。
+> 目前该脚本仍处于实验阶段，尚未发布到 `npm`，只能先通过下方的 [本地开发](#本地开发) 中的 `npm link` 方式体验功能。
 >
 > 或者使用下方 [项目推荐](#项目推荐) 中的工具。
 
@@ -77,19 +77,23 @@ $ gb -h
 # gb --help
 $ gb branch -h
 
-# 在当前仓库操作
+# 在当前仓库操作，仅显示本地分支
 $ gb branch
 
 # 指定仓库路径
 $ gb branch /path/to/repo
 
-# 包含远程分支
+# 包含远程分支，本地分支仍会显示
 $ gb branch --remote
 # gb branch -r
 
 # 仅本地分支
 $ gb branch --local
 # gb branch -l
+
+# 强制删除未合并的本地分支
+$ gb branch --force
+# gb branch -f
 ```
 
 ### 操作演示
@@ -97,7 +101,7 @@ $ gb branch --local
 ```bash
 $ gb branch
 ? 请选择要删除的分支:
->( ) l 001 *main       [a1b2c3d - chore: 更新依赖 (2024-03-15-14:30:00) <张三>]
+>( ) l 001 *main       [a1b2c3d - chore: 更新依赖 (2024-03-15-14:30:00) <张三>] - 当前分支不可删除
  ( ) l 002  dev-feat   [b2c3d4e - feat: 新增功能模块 (2024-03-14-15:00:00) <李四>]
  ( ) r 003  origin/dev [c3d4e5f - fix: 修复线上问题 (2024-03-13-16:00:00) <王五>]
 
