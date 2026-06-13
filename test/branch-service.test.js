@@ -58,6 +58,7 @@ test("BranchService marks current and protected branches as disabled and sorts g
 
 test("BranchService deletes local and remote branches and reports failures", () => {
   const calls = [];
+  const commands = [];
   const service = new BranchService({
     deleteLocalBranches: (branchNames, options) => calls.push(["local", branchNames, options]),
     deleteRemoteBranches: (remote, branchNames) => calls.push(["remote", remote, branchNames]),
@@ -77,13 +78,21 @@ test("BranchService deletes local and remote branches and reports failures", () 
       createBranch("remote", "feature/e", 1000, "upstream"),
       disabledBranch,
     ],
-    { force: true }
+    {
+      force: true,
+      onCommand: ({ command }) => commands.push(command),
+    }
   );
 
   assert.deepEqual(calls, [
     ["local", ["feature/a", "feature/c"], { force: true }],
     ["remote", "origin", ["feature/b", "feature/d"]],
     ["remote", "upstream", ["feature/e"]],
+  ]);
+  assert.deepEqual(commands, [
+    "git branch -D feature/a feature/c",
+    "git push origin --delete feature/b feature/d",
+    "git push upstream --delete feature/e",
   ]);
   assert.equal(results.success.length, 5);
   assert.deepEqual(results.failed, [

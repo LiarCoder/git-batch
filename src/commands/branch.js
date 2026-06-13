@@ -64,7 +64,14 @@ async function deleteBranchesWithService(branchService, branches, options) {
   const deleteSpinner = ora("正在删除分支...").start();
 
   try {
-    const results = branchService.deleteBranches(branches, options);
+    const results = branchService.deleteBranches(branches, {
+      ...options,
+      onCommand: ({ command }) => {
+        deleteSpinner.stop();
+        console.log(chalk.gray(`执行命令：${command}`));
+        deleteSpinner.start(`正在执行：${command}`);
+      },
+    });
 
     if (results.failed.length > 0) {
       deleteSpinner.warn(

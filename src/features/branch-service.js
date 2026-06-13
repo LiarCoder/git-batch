@@ -46,7 +46,7 @@ class BranchService {
     }
 
     this._deleteLocalBranches(deleteGroups.local, options, results);
-    this._deleteRemoteBranches(deleteGroups.remote, results);
+    this._deleteRemoteBranches(deleteGroups.remote, options, results);
 
     return results;
   }
@@ -54,24 +54,25 @@ class BranchService {
   _deleteLocalBranches(branches, options, results) {
     if (branches.length === 0) return;
 
+    const branchNames = branches.map((branch) => branch.shortName);
+    const force = Boolean(options.force);
+
     try {
-      this.git.deleteLocalBranches(
-        branches.map((branch) => branch.shortName),
-        { force: Boolean(options.force) }
-      );
+      notifyCommand(options, ["git", "branch", force ? "-D" : "-d", ...branchNames], branches);
+      this.git.deleteLocalBranches(branchNames, { force });
       results.success.push(...branches);
     } catch (error) {
       addFailedBranches(results, branches, getErrorReason(error));
     }
   }
 
-  _deleteRemoteBranches(branchesByRemote, results) {
+  _deleteRemoteBranches(branchesByRemote, options, results) {
     for (const [remote, branches] of branchesByRemote) {
+      const branchNames = branches.map((branch) => branch.shortName);
+
       try {
-        this.git.deleteRemoteBranches(
-          remote,
-          branches.map((branch) => branch.shortName)
-        );
+        notifyCommand(options, ["git", "push", remote, "--delete", ...branchNames], branches);
+        this.git.deleteRemoteBranches(remote, branchNames);
         results.success.push(...branches);
       } catch (error) {
         addFailedBranches(results, branches, getErrorReason(error));
@@ -99,6 +100,32 @@ function createDeleteGroups() {
     local: [],
     remote: new Map(),
   };
+}
+
+function notifyCommand(options, args, branches) {
+  if (typeof options.onCommand !== "function") {
+    return;
+  }
+
+  options.onCommand({
+    args,
+    command: formatGitCommand(args),
+    branches,
+  });
+}
+
+function formatGitCommand(args) {
+  return args.map(formatCommandArg).join(" ");
+}
+
+function formatCommandArg(arg) {
+  const value = String(arg);
+
+  if (/^[\w./:@%+=,-]+$/.test(value)) {
+    return value;
+  }
+
+  return `"${value.replace(/(["\\$`])/g, "\\$1")}"`;
 }
 
 function addFailedBranches(results, branches, reason) {
