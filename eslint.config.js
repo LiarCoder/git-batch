@@ -7,7 +7,7 @@ module.exports = [
   },
   js.configs.recommended,
   {
-    files: ["bin/**/*.js", "src/**/*.js", "*.config.js"],
+    files: ["bin/**/*.js", "src/**/*.js", "test/**/*.js", "*.config.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "commonjs",
