@@ -5,7 +5,7 @@ const Git = require("../utils/git");
 
 module.exports = (program) => {
   program
-    .command("branches")
+    .command("branch")
     .description("批量删除分支")
     .option("-r, --remote", "包含远程分支")
     .option("-l, --local", "仅本地分支")

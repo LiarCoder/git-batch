@@ -75,27 +75,27 @@ $ npm link
 $ gb
 $ gb -h
 # gb --help
-$ gb branches -h
+$ gb branch -h
 
 # 在当前仓库操作
-$ gb branches
+$ gb branch
 
 # 指定仓库路径
-$ gb branches /path/to/repo
+$ gb branch /path/to/repo
 
 # 包含远程分支
-$ gb branches --remote
-# gb branches -r
+$ gb branch --remote
+# gb branch -r
 
 # 仅本地分支
-$ gb branches --local
-# gb branches -l
+$ gb branch --local
+# gb branch -l
 ```
 
 ### 操作演示
 
 ```bash
-$ gb branches
+$ gb branch
 ? 请选择要删除的分支:
 >( ) l 001 *main       [a1b2c3d - chore: 更新依赖 (2024-03-15-14:30:00) <张三>]
  ( ) l 002  dev-feat   [b2c3d4e - feat: 新增功能模块 (2024-03-14-15:00:00) <李四>]
