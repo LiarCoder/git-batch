@@ -83,12 +83,12 @@ test("Git uses argument arrays for delete commands", () => {
   const runner = new FakeRunner(() => "");
   const git = new Git("repo", runner);
 
-  git.deleteLocalBranch("feature/a", { force: true });
-  git.deleteRemoteBranch("upstream", "feature/a");
+  git.deleteLocalBranches(["feature/a", "feature/b"], { force: true });
+  git.deleteRemoteBranches("upstream", ["feature/a", "feature/b"]);
 
   assert.deepEqual(runner.calls, [
-    ["branch", "-D", "feature/a"],
-    ["push", "upstream", "--delete", "feature/a"],
+    ["branch", "-D", "feature/a", "feature/b"],
+    ["push", "upstream", "--delete", "feature/a", "feature/b"],
   ]);
 });
 

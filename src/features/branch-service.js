@@ -24,6 +24,8 @@ class BranchService {
       total: branches.length,
     };
 
+    const deleteGroups = createDeleteGroups();
+
     for (const branch of branches) {
       if (branch.disabled) {
         results.failed.push({
@@ -33,23 +35,48 @@ class BranchService {
         continue;
       }
 
-      try {
-        if (branch.scope === "local") {
-          this.git.deleteLocalBranch(branch.shortName, { force: Boolean(options.force) });
-        } else {
-          this.git.deleteRemoteBranch(branch.remote, branch.shortName);
+      if (branch.scope === "local") {
+        deleteGroups.local.push(branch);
+      } else {
+        if (!deleteGroups.remote.has(branch.remote)) {
+          deleteGroups.remote.set(branch.remote, []);
         }
-
-        results.success.push(branch);
-      } catch (error) {
-        results.failed.push({
-          branch,
-          reason: error.stderr || error.message,
-        });
+        deleteGroups.remote.get(branch.remote).push(branch);
       }
     }
 
+    this._deleteLocalBranches(deleteGroups.local, options, results);
+    this._deleteRemoteBranches(deleteGroups.remote, results);
+
     return results;
+  }
+
+  _deleteLocalBranches(branches, options, results) {
+    if (branches.length === 0) return;
+
+    try {
+      this.git.deleteLocalBranches(
+        branches.map((branch) => branch.shortName),
+        { force: Boolean(options.force) }
+      );
+      results.success.push(...branches);
+    } catch (error) {
+      addFailedBranches(results, branches, getErrorReason(error));
+    }
+  }
+
+  _deleteRemoteBranches(branchesByRemote, results) {
+    for (const [remote, branches] of branchesByRemote) {
+      try {
+        this.git.deleteRemoteBranches(
+          remote,
+          branches.map((branch) => branch.shortName)
+        );
+        results.success.push(...branches);
+      } catch (error) {
+        addFailedBranches(results, branches, getErrorReason(error));
+      }
+    }
   }
 
   _applyBranchState(branch, currentBranch) {
@@ -65,6 +92,26 @@ class BranchService {
       disabledReason,
     };
   }
+}
+
+function createDeleteGroups() {
+  return {
+    local: [],
+    remote: new Map(),
+  };
+}
+
+function addFailedBranches(results, branches, reason) {
+  branches.forEach((branch) => {
+    results.failed.push({
+      branch,
+      reason,
+    });
+  });
+}
+
+function getErrorReason(error) {
+  return error.stderr || error.message;
 }
 
 function getDisabledReason({ isCurrent, isProtected }) {

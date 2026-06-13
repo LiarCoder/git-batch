@@ -81,13 +81,21 @@ class Git {
     };
   }
 
-  deleteLocalBranch(branchName, { force = false } = {}) {
+  deleteLocalBranch(branchName, options = {}) {
+    return this.deleteLocalBranches([branchName], options);
+  }
+
+  deleteLocalBranches(branchNames, { force = false } = {}) {
     const flag = force ? "-D" : "-d";
-    return this._execGitCommand(["branch", flag, branchName]);
+    return this._execGitCommand(["branch", flag, ...branchNames]);
   }
 
   deleteRemoteBranch(remote, branchName) {
-    return this._execGitCommand(["push", remote, "--delete", branchName]);
+    return this.deleteRemoteBranches(remote, [branchName]);
+  }
+
+  deleteRemoteBranches(remote, branchNames) {
+    return this._execGitCommand(["push", remote, "--delete", ...branchNames]);
   }
 
   getStatus() {

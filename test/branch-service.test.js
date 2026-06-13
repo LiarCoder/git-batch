@@ -59,8 +59,8 @@ test("BranchService marks current and protected branches as disabled and sorts g
 test("BranchService deletes local and remote branches and reports failures", () => {
   const calls = [];
   const service = new BranchService({
-    deleteLocalBranch: (branchName, options) => calls.push(["local", branchName, options]),
-    deleteRemoteBranch: (remote, branchName) => calls.push(["remote", remote, branchName]),
+    deleteLocalBranches: (branchNames, options) => calls.push(["local", branchNames, options]),
+    deleteRemoteBranches: (remote, branchNames) => calls.push(["remote", remote, branchNames]),
   });
   const disabledBranch = {
     ...createBranch("local", "main", 1000),
@@ -71,17 +71,21 @@ test("BranchService deletes local and remote branches and reports failures", () 
   const results = service.deleteBranches(
     [
       createBranch("local", "feature/a", 1000),
+      createBranch("local", "feature/c", 1000),
       createBranch("remote", "feature/b", 1000),
+      createBranch("remote", "feature/d", 1000),
+      createBranch("remote", "feature/e", 1000, "upstream"),
       disabledBranch,
     ],
     { force: true }
   );
 
   assert.deepEqual(calls, [
-    ["local", "feature/a", { force: true }],
-    ["remote", "origin", "feature/b"],
+    ["local", ["feature/a", "feature/c"], { force: true }],
+    ["remote", "origin", ["feature/b", "feature/d"]],
+    ["remote", "upstream", ["feature/e"]],
   ]);
-  assert.equal(results.success.length, 2);
+  assert.equal(results.success.length, 5);
   assert.deepEqual(results.failed, [
     {
       branch: disabledBranch,
