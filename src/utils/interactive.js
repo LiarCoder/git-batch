@@ -10,6 +10,7 @@ exports.promptCheckbox = async (message, choices) => {
       choices: choices.map((c) => ({
         name: c.name,
         value: c.value, // 存储分支对象
+        disabled: c.disabled,
       })),
       pageSize: Math.min(20, choices.length),
       loop: false,

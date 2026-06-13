@@ -1,22 +1,19 @@
 const { GitRunner } = require("./git-runner");
 
+const LOG_FIELD_SEPARATOR = "\x1f";
+const REF_FIELD_SEPARATOR = "\t";
+const DATE_FORMAT = "%Y-%m-%d-%H:%M:%S";
+
 /**
  * Git 操作工具类
- * 封装项目中需要用到的所有 Git 命令操作
+ * 只封装项目中需要用到的 Git 原子操作，不包含业务策略。
  */
 class Git {
   constructor(repoPath = process.cwd(), runner = new GitRunner({ cwd: repoPath })) {
     this.repoPath = repoPath;
     this.runner = runner;
-    this.BRANCH_IGNORE_PATTERNS = ["* master", "* main", "HEAD ->"];
   }
 
-  /**
-   * 执行 Git 命令的通用方法
-   * @param {string[]} args - Git 命令参数
-   * @param {Object} options - 执行选项
-   * @returns {string} 命令输出结果
-   */
   _execGitCommand(args, options = {}) {
     try {
       return this.runner.run(args, { cwd: this.repoPath });
@@ -28,219 +25,156 @@ class Git {
     }
   }
 
-  /**
-   * 获取本地分支列表
-   * @returns {Array} 本地分支信息数组
-   */
-  getLocalBranches() {
-    const output = this._execGitCommand(["branch"]);
-
-    return output
-      .split("\n")
-      .map((b) => b.trim())
-      .filter((b) => b && !this.BRANCH_IGNORE_PATTERNS.some((p) => b.includes(p)))
-      .map((b) => ({
-        name: b.replace("* ", ""),
-        type: "l",
-        isCurrent: b.startsWith("*"),
-      }));
+  isRepository() {
+    return this._execGitCommand(["rev-parse", "--git-dir"], { throwOnError: false }) !== null;
   }
 
-  /**
-   * 获取远程分支列表
-   * @returns {Array} 远程分支信息数组
-   */
-  getRemoteBranches() {
-    const output = this._execGitCommand(["branch", "-r"]);
-
-    return output
-      .split("\n")
-      .map((b) => b.trim())
-      .filter((b) => b && !this.BRANCH_IGNORE_PATTERNS.some((p) => b.includes(p)))
-      .filter((b) => !b.includes("HEAD ->")) // 过滤掉 HEAD 指针
-      .map((b) => {
-        // 保留完整的远程分支名，如 "origin/feature-branch"
-        const cleanName = b.replace(/^remotes\//, "");
-        const branchName = cleanName.replace(/^origin\//, "");
-        return {
-          name: branchName,
-          type: "r",
-          fullRemoteName: cleanName,
-        };
-      });
-  }
-
-  /**
-   * 获取分支列表（根据选项过滤）
-   * @param {Object} options - 分支过滤选项
-   * @param {boolean} options.remote - 仅包含远程分支
-   * @param {boolean} options.local - 仅包含本地分支
-   * @returns {Array} 分支信息数组
-   */
-  getBranches({ remote = false, local = false } = {}) {
-    let allBranches = [];
-
-    if (!remote) {
-      // 包含本地分支
-      allBranches = allBranches.concat(this.getLocalBranches());
-    }
-
-    if (!local) {
-      // 包含远程分支
-      allBranches = allBranches.concat(this.getRemoteBranches());
-    }
-
-    if (!remote && !local) {
-      // 默认包含所有分支
-      allBranches = [...this.getLocalBranches(), ...this.getRemoteBranches()];
-    }
-
-    return allBranches;
-  }
-
-  /**
-   * 获取分支的最新提交信息
-   * @param {string} branchName - 分支名称
-   * @returns {Object|null} 提交信息对象或 null
-   */
-  getCommitInfo(branchName) {
-    try {
-      const format = "%H|%s|%ad|%an";
-      const output = this._execGitCommand([
-        "log",
-        branchName,
-        "-1",
-        `--pretty=format:${format}`,
-        "--date=format:%Y-%m-%d-%H:%M:%S",
-      ]);
-
-      if (!output) return null;
-
-      const [hash, message, date, author] = output.split("|");
-      return {
-        hash: hash?.slice(0, 7) || "",
-        message: message || "",
-        date: date || "",
-        author: author || "",
-        fullHash: hash || "",
-      };
-    } catch (error) {
-      return null;
-    }
-  }
-
-  /**
-   * 删除本地分支
-   * @param {string} branchName - 分支名称
-   * @param {boolean} force - 是否强制删除
-   * @returns {boolean} 删除是否成功
-   */
-  deleteLocalBranch(branchName, force = true) {
-    try {
-      const flag = force ? "-D" : "-d";
-      this._execGitCommand(["branch", flag, branchName]);
-      return true;
-    } catch (error) {
-      return false;
-    }
-  }
-
-  /**
-   * 删除远程分支
-   * @param {string} branchName - 分支名称
-   * @param {string} remote - 远程名称，默认为 origin
-   * @returns {boolean} 删除是否成功
-   */
-  deleteRemoteBranch(branchName, remote = "origin") {
-    try {
-      this._execGitCommand(["push", remote, "--delete", branchName]);
-      return true;
-    } catch (error) {
-      // 如果是远程分支不存在的错误，认为删除成功
-      if (error.message && error.message.includes("does not exist")) {
-        return true;
-      }
-      return false;
-    }
-  }
-
-  /**
-   * 批量删除分支
-   * @param {Array} branches - 分支信息数组
-   * @returns {Object} 删除结果统计
-   */
-  async deleteBranches(branches) {
-    const results = {
-      success: [],
-      failed: [],
-      total: branches.length,
-    };
-
-    for (const branch of branches) {
-      let success = false;
-
-      if (branch.type === "l") {
-        success = this.deleteLocalBranch(branch.name);
-      } else if (branch.type === "r") {
-        success = this.deleteRemoteBranch(branch.name);
-      }
-
-      if (success) {
-        results.success.push(branch);
-      } else {
-        results.failed.push(branch);
-      }
-    }
-
-    return results;
-  }
-
-  /**
-   * 检查是否为有效的 Git 仓库
-   * @returns {boolean} 是否为有效的 Git 仓库
-   */
   isValidRepository() {
-    try {
-      this._execGitCommand(["rev-parse", "--git-dir"]);
-      return true;
-    } catch (error) {
-      return false;
-    }
+    return this.isRepository();
   }
 
-  /**
-   * 获取当前分支名称
-   * @returns {string|null} 当前分支名称
-   */
   getCurrentBranch() {
-    try {
-      return this._execGitCommand(["branch", "--show-current"]);
-    } catch (error) {
-      return null;
-    }
+    return this._execGitCommand(["branch", "--show-current"], { throwOnError: false });
   }
 
-  /**
-   * 获取仓库状态
-   * @returns {Object} 仓库状态信息
-   */
+  listLocalBranches() {
+    return this._listBranchRefs(["refs/heads"]);
+  }
+
+  listRemoteBranches() {
+    return this._listBranchRefs(["refs/remotes"]);
+  }
+
+  listBranchRefs({ local = true, remote = false } = {}) {
+    const refs = [];
+
+    if (local) {
+      refs.push(...this.listLocalBranches());
+    }
+
+    if (remote) {
+      refs.push(...this.listRemoteBranches());
+    }
+
+    return refs;
+  }
+
+  getCommitInfo(refName) {
+    const format = ["%H", "%h", "%ct", `%cd`, "%an", "%s"].join("%x1f");
+    const output = this._execGitCommand(
+      ["log", refName, "-1", `--pretty=format:${format}`, `--date=format:${DATE_FORMAT}`],
+      { throwOnError: false }
+    );
+
+    if (!output) return null;
+
+    const [fullHash, hash, timestamp, date, author, ...messageParts] =
+      output.split(LOG_FIELD_SEPARATOR);
+
+    return {
+      hash: hash || "",
+      message: messageParts.join(LOG_FIELD_SEPARATOR),
+      date: date || "",
+      author: author || "",
+      timestamp: Number(timestamp) * 1000 || 0,
+      fullHash: fullHash || "",
+    };
+  }
+
+  deleteLocalBranch(branchName, { force = false } = {}) {
+    const flag = force ? "-D" : "-d";
+    return this._execGitCommand(["branch", flag, branchName]);
+  }
+
+  deleteRemoteBranch(remote, branchName) {
+    return this._execGitCommand(["push", remote, "--delete", branchName]);
+  }
+
   getStatus() {
-    try {
-      const status = this._execGitCommand(["status", "--porcelain"]);
-      const currentBranch = this.getCurrentBranch();
+    const status = this._execGitCommand(["status", "--porcelain"], { throwOnError: false }) || "";
+    const currentBranch = this.getCurrentBranch();
+
+    return {
+      currentBranch,
+      hasChanges: status.length > 0,
+      changes: status.split("\n").filter((line) => line.trim()),
+    };
+  }
+
+  _listBranchRefs(refPrefixes) {
+    const format = [
+      "%(refname)",
+      "%(refname:short)",
+      "%(objectname)",
+      "%(objectname:short)",
+      "%(committerdate:unix)",
+      `%(committerdate:format:${DATE_FORMAT})`,
+      "%(authorname)",
+      "%(subject)",
+    ].join("%09");
+
+    const output = this._execGitCommand(["for-each-ref", ...refPrefixes, `--format=${format}`]);
+
+    if (!output) {
+      return [];
+    }
+
+    return output
+      .split("\n")
+      .map((line) => this._parseBranchRef(line))
+      .filter(Boolean);
+  }
+
+  _parseBranchRef(line) {
+    const [refName, refShortName, fullHash, hash, timestamp, date, author, ...messageParts] =
+      line.split(REF_FIELD_SEPARATOR);
+
+    if (refName.startsWith("refs/heads/")) {
+      const shortName = refName.replace("refs/heads/", "");
 
       return {
-        currentBranch,
-        hasChanges: status.length > 0,
-        changes: status.split("\n").filter((line) => line.trim()),
-      };
-    } catch (error) {
-      return {
-        currentBranch: null,
-        hasChanges: false,
-        changes: [],
+        scope: "local",
+        remote: null,
+        shortName,
+        displayName: shortName,
+        refName,
+        refShortName,
+        commit: this._createCommitInfo({ fullHash, hash, timestamp, date, author, messageParts }),
       };
     }
+
+    if (refName.startsWith("refs/remotes/")) {
+      const remoteRef = refName.replace("refs/remotes/", "");
+      const [remote, ...shortNameParts] = remoteRef.split("/");
+      const shortName = shortNameParts.join("/");
+
+      if (!remote || !shortName || shortName === "HEAD") {
+        return null;
+      }
+
+      return {
+        scope: "remote",
+        remote,
+        shortName,
+        displayName: `${remote}/${shortName}`,
+        refName,
+        refShortName,
+        commit: this._createCommitInfo({ fullHash, hash, timestamp, date, author, messageParts }),
+      };
+    }
+
+    return null;
+  }
+
+  _createCommitInfo({ fullHash, hash, timestamp, date, author, messageParts }) {
+    return {
+      hash: hash || "",
+      message: messageParts.join(REF_FIELD_SEPARATOR),
+      date: date || "",
+      author: author || "",
+      timestamp: Number(timestamp) * 1000 || 0,
+      fullHash: fullHash || "",
+    };
   }
 }
 
