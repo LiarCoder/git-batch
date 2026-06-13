@@ -1,31 +1,25 @@
-const { execSync } = require("child_process");
+const { GitRunner } = require("./git-runner");
 
 /**
  * Git 操作工具类
  * 封装项目中需要用到的所有 Git 命令操作
  */
 class Git {
-  constructor(repoPath = process.cwd()) {
+  constructor(repoPath = process.cwd(), runner = new GitRunner({ cwd: repoPath })) {
     this.repoPath = repoPath;
+    this.runner = runner;
     this.BRANCH_IGNORE_PATTERNS = ["* master", "* main", "HEAD ->"];
   }
 
   /**
    * 执行 Git 命令的通用方法
-   * @param {string} command - Git 命令
+   * @param {string[]} args - Git 命令参数
    * @param {Object} options - 执行选项
    * @returns {string} 命令输出结果
    */
-  _execGitCommand(command, options = {}) {
-    const defaultOptions = {
-      cwd: this.repoPath,
-      stdio: "pipe", // 静默执行
-      encoding: "utf8",
-      ...options,
-    };
-
+  _execGitCommand(args, options = {}) {
     try {
-      return execSync(command, defaultOptions).toString().trim();
+      return this.runner.run(args, { cwd: this.repoPath });
     } catch (error) {
       if (options.throwOnError !== false) {
         throw error;
@@ -39,7 +33,7 @@ class Git {
    * @returns {Array} 本地分支信息数组
    */
   getLocalBranches() {
-    const output = this._execGitCommand("git branch");
+    const output = this._execGitCommand(["branch"]);
 
     return output
       .split("\n")
@@ -57,7 +51,7 @@ class Git {
    * @returns {Array} 远程分支信息数组
    */
   getRemoteBranches() {
-    const output = this._execGitCommand("git branch -r");
+    const output = this._execGitCommand(["branch", "-r"]);
 
     return output
       .split("\n")
@@ -112,8 +106,13 @@ class Git {
   getCommitInfo(branchName) {
     try {
       const format = "%H|%s|%ad|%an";
-      const command = `git log "${branchName}" -1 --pretty=format:"${format}" --date=format:%Y-%m-%d-%H:%M:%S`;
-      const output = this._execGitCommand(command);
+      const output = this._execGitCommand([
+        "log",
+        branchName,
+        "-1",
+        `--pretty=format:${format}`,
+        "--date=format:%Y-%m-%d-%H:%M:%S",
+      ]);
 
       if (!output) return null;
 
@@ -139,7 +138,7 @@ class Git {
   deleteLocalBranch(branchName, force = true) {
     try {
       const flag = force ? "-D" : "-d";
-      this._execGitCommand(`git branch ${flag} ${branchName}`);
+      this._execGitCommand(["branch", flag, branchName]);
       return true;
     } catch (error) {
       return false;
@@ -154,7 +153,7 @@ class Git {
    */
   deleteRemoteBranch(branchName, remote = "origin") {
     try {
-      this._execGitCommand(`git push ${remote} --delete ${branchName}`);
+      this._execGitCommand(["push", remote, "--delete", branchName]);
       return true;
     } catch (error) {
       // 如果是远程分支不存在的错误，认为删除成功
@@ -202,7 +201,7 @@ class Git {
    */
   isValidRepository() {
     try {
-      this._execGitCommand("git rev-parse --git-dir");
+      this._execGitCommand(["rev-parse", "--git-dir"]);
       return true;
     } catch (error) {
       return false;
@@ -215,7 +214,7 @@ class Git {
    */
   getCurrentBranch() {
     try {
-      return this._execGitCommand("git branch --show-current");
+      return this._execGitCommand(["branch", "--show-current"]);
     } catch (error) {
       return null;
     }
@@ -227,7 +226,7 @@ class Git {
    */
   getStatus() {
     try {
-      const status = this._execGitCommand("git status --porcelain");
+      const status = this._execGitCommand(["status", "--porcelain"]);
       const currentBranch = this.getCurrentBranch();
 
       return {
