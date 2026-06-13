@@ -42,16 +42,11 @@ module.exports = (program) => {
           };
         });
 
-        const selected = await promptCheckbox(
-          "请选择要删除的分支:",
-          branchChoices
-        );
+        const selected = await promptCheckbox("请选择要删除的分支:", branchChoices);
         if (selected.length === 0) return;
 
         const confirm = await confirmAction(
-          `即将删除以下分支：\n${selected
-            .map((b) => `  • ${b.name}`)
-            .join("\n")}`
+          `即将删除以下分支：\n${selected.map((b) => `  • ${b.name}`).join("\n")}`
         );
 
         if (confirm) {
@@ -66,9 +61,7 @@ module.exports = (program) => {
 
 function formatBranchDisplayText(branch, index) {
   const branchIndex = (index + 1).toString().padStart(3, "0");
-  const branchName = branch.isCurrent
-    ? `${chalk.green("*")}${branch.name}`
-    : ` ${branch.name}`;
+  const branchName = branch.isCurrent ? `${chalk.green("*")}${branch.name}` : ` ${branch.name}`;
 
   const branchFormats = {
     local: `l ${branchIndex} ${branchName}`,

@@ -9,11 +9,7 @@ const program = new Command();
 
 program
   .name(packageJson.name)
-  .description(
-    chalk.cyan(
-      `${packageJson.name}@${packageJson.version}\n${packageJson.description}`
-    )
-  )
+  .description(chalk.cyan(`${packageJson.name}@${packageJson.version}\n${packageJson.description}`))
   .version(packageJson.version)
   .configureOutput({
     outputError: (str, write) => write(chalk.red(str)),

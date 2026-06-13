@@ -44,9 +44,7 @@ class Git {
     return output
       .split("\n")
       .map((b) => b.trim())
-      .filter(
-        (b) => b && !this.BRANCH_IGNORE_PATTERNS.some((p) => b.includes(p))
-      )
+      .filter((b) => b && !this.BRANCH_IGNORE_PATTERNS.some((p) => b.includes(p)))
       .map((b) => ({
         name: b.replace("* ", ""),
         type: "l",
@@ -64,9 +62,7 @@ class Git {
     return output
       .split("\n")
       .map((b) => b.trim())
-      .filter(
-        (b) => b && !this.BRANCH_IGNORE_PATTERNS.some((p) => b.includes(p))
-      )
+      .filter((b) => b && !this.BRANCH_IGNORE_PATTERNS.some((p) => b.includes(p)))
       .filter((b) => !b.includes("HEAD ->")) // 过滤掉 HEAD 指针
       .map((b) => {
         // 保留完整的远程分支名，如 "origin/feature-branch"
